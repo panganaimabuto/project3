@@ -1,0 +1,262 @@
+@import "tailwindcss";
+
+/*
+ * Operations console, not a landing page.
+ *
+ * The palette is a single neutral ramp plus five status hues. Density is the
+ * priority: an operator scanning fifty job rows needs consistent row height,
+ * a strong baseline grid and colour used only to carry meaning. Nothing here
+ * decorates.
+ *
+ * Light and dark are both first-class -- ops consoles live on wall displays and
+ * in dark IDE-adjacent workflows. Tokens are declared once on :root and only
+ * re-pointed under prefers-color-scheme, so no colour has its sole definition
+ * inside a media query.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Neutral ramp -- surfaces from furthest back to furthest forward. */
+  --canvas: #f6f7f9;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f1f3f5;
+  --surface-hover: #f4f6f8;
+
+  --border: #e2e5ea;
+  --border-strong: #cdd3db;
+
+  --text: #14181d;
+  --text-muted: #5b6672;
+  --text-subtle: #8a94a1;
+  --text-inverse: #ffffff;
+
+  /* Accent: one colour, used for focus, primary actions and links. */
+  --accent: #1f5fd0;
+  --accent-hover: #1a51b3;
+  --accent-soft: #e8f0fd;
+  --accent-text: #1a4fae;
+
+  /* Status hues. These map to ExecutionStatus and enabled/disabled state. */
+  --ok: #17794a;
+  --ok-soft: #e3f5eb;
+  --warn: #8a5a00;
+  --warn-soft: #fdf1dc;
+  --danger: #b42318;
+  --danger-soft: #fdeceb;
+  --danger-hover: #99201a;
+  --info: #1f5fd0;
+  --info-soft: #e8f0fd;
+  --idle: #5b6672;
+  --idle-soft: #eef0f3;
+
+  --skeleton: #e7eaee;
+  --skeleton-shine: #f2f4f7;
+
+  --ring: #1f5fd0;
+
+  --radius: 6px;
+  --radius-sm: 4px;
+
+  --font-ui:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  --font-mono:
+    ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", "Fira Code",
+    Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0c0f13;
+    --surface: #14181d;
+    --surface-raised: #1a1f26;
+    --surface-sunken: #0f1317;
+    --surface-hover: #1d232b;
+
+    --border: #262d36;
+    --border-strong: #38414d;
+
+    --text: #e8ecf1;
+    --text-muted: #9aa5b2;
+    --text-subtle: #6b7684;
+    --text-inverse: #0c0f13;
+
+    --accent: #4d8ef7;
+    --accent-hover: #6ba1f8;
+    --accent-soft: #16243c;
+    --accent-text: #7fb0ff;
+
+    --ok: #3ddc97;
+    --ok-soft: #10281e;
+    --warn: #e8b04b;
+    --warn-soft: #2b2113;
+    --danger: #ff6b60;
+    --danger-soft: #2e1614;
+    --danger-hover: #ff8a80;
+    --info: #4d8ef7;
+    --info-soft: #16243c;
+    --idle: #9aa5b2;
+    --idle-soft: #1d232b;
+
+    --skeleton: #1d232b;
+    --skeleton-shine: #262d36;
+
+    --ring: #4d8ef7;
+  }
+}
+
+:root[data-theme="dark"] {
+  --canvas: #0c0f13;
+  --surface: #14181d;
+  --surface-raised: #1a1f26;
+  --surface-sunken: #0f1317;
+  --surface-hover: #1d232b;
+
+  --border: #262d36;
+  --border-strong: #38414d;
+
+  --text: #e8ecf1;
+  --text-muted: #9aa5b2;
+  --text-subtle: #6b7684;
+  --text-inverse: #0c0f13;
+
+  --accent: #4d8ef7;
+  --accent-hover: #6ba1f8;
+  --accent-soft: #16243c;
+  --accent-text: #7fb0ff;
+
+  --ok: #3ddc97;
+  --ok-soft: #10281e;
+  --warn: #e8b04b;
+  --warn-soft: #2b2113;
+  --danger: #ff6b60;
+  --danger-soft: #2e1614;
+  --danger-hover: #ff8a80;
+  --info: #4d8ef7;
+  --info-soft: #16243c;
+  --idle: #9aa5b2;
+  --idle-soft: #1d232b;
+
+  --skeleton: #1d232b;
+  --skeleton-shine: #262d36;
+
+  --ring: #4d8ef7;
+}
+
+/* Expose the tokens as Tailwind utilities. `inline` keeps them as live var()
+   references, so the dark-mode re-point above flows through without a rebuild. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-surface-hover: var(--surface-hover);
+
+  --color-edge: var(--border);
+  --color-edge-strong: var(--border-strong);
+
+  --color-ink: var(--text);
+  --color-ink-muted: var(--text-muted);
+  --color-ink-subtle: var(--text-subtle);
+  --color-ink-inverse: var(--text-inverse);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-hover: var(--danger-hover);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-idle: var(--idle);
+  --color-idle-soft: var(--idle-soft);
+
+  --color-skeleton: var(--skeleton);
+
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-mono);
+
+  --radius-base: var(--radius);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-ui);
+  /* 13px base. Denser than the web default on purpose -- more rows per screen
+     without dropping below a comfortable reading size for tabular data. */
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Tabular figures everywhere numbers are compared down a column: timestamps,
+   durations, counts. Without this, digits shift and columns look ragged. */
+table,
+time,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Skeletons: a slow shimmer, not a spinner. Rows keep their real height so the
+   table does not shift when data lands (§10.4). */
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.skeleton {
+  background-color: var(--skeleton);
+  border-radius: var(--radius-sm);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 6px;
+  border: 2px solid var(--canvas);
+}
