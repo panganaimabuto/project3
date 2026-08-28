@@ -12,12 +12,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param provider       {@code mock}, {@code anthropic}, {@code openai} or {@code groq}
  * @param timeoutSeconds wall-clock budget for one provider call, retry excluded
+ * @param chatTimeoutSeconds budget for one call in the operations chat. Larger
+ *     than {@code timeoutSeconds} on purpose: the schedule assistant is a single
+ *     round trip whose right failure is to give up quickly and let the operator
+ *     type a cron, whereas the chat makes several round trips and reasons over
+ *     tool results between them. One number cannot serve both.
  * @param graphEnabled   reserved for the propose/validate/repair graph; off by default
  */
 @ConfigurationProperties(prefix = "app.ai")
 public record AiProperties(
         String provider,
         Integer timeoutSeconds,
+
+        Integer chatTimeoutSeconds,
         boolean graphEnabled,
         Provider anthropic,
         Provider openai,
@@ -39,12 +46,19 @@ public record AiProperties(
             provider = MOCK;
         }
         provider = provider.trim().toLowerCase();
+        if (chatTimeoutSeconds == null || chatTimeoutSeconds < 1) {
+            chatTimeoutSeconds = 60;
+        }
         if (timeoutSeconds == null || timeoutSeconds < 1) {
             timeoutSeconds = 5;
         }
     }
 
     /** The per-call budget, as a Duration. */
+    public Duration chatTimeout() {
+        return Duration.ofSeconds(chatTimeoutSeconds);
+    }
+
     public Duration timeout() {
         return Duration.ofSeconds(timeoutSeconds);
     }

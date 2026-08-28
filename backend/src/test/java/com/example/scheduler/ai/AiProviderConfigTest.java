@@ -64,8 +64,12 @@ class AiProviderConfigTest {
     @Test
     void anthropicSelectsTheAnthropicClient() {
         contextRunner.withPropertyValues("app.ai.provider=anthropic").run(context -> {
-            assertThat(context).hasSingleBean(ChatModel.class);
+            // Two ChatModels by design: the @Primary one the schedule assistant
+            // injects, and "opsChatModel" with the chat's longer timeout.
+            assertThat(context.getBeansOfType(ChatModel.class)).hasSize(2);
             assertThat(context.getBean(ChatModel.class)).isInstanceOf(AnthropicChatModel.class);
+            assertThat(context.getBean("opsChatModel", ChatModel.class))
+                    .isInstanceOf(AnthropicChatModel.class);
             assertThat(context.getBean(ScheduleAssistant.class))
                     .isInstanceOf(LangChain4jScheduleAssistant.class);
         });
@@ -84,20 +88,27 @@ class AiProviderConfigTest {
     @DisplayName("Groq reuses the OpenAI client because Groq speaks the OpenAI wire protocol")
     void groqSelectsTheOpenAiClientPointedAtGroq() {
         contextRunner.withPropertyValues("app.ai.provider=groq").run(context -> {
-            assertThat(context).hasSingleBean(ChatModel.class);
+            assertThat(context.getBeansOfType(ChatModel.class)).hasSize(2);
             assertThat(context.getBean(ChatModel.class)).isInstanceOf(OpenAiChatModel.class);
+            assertThat(context.getBean("opsChatModel", ChatModel.class))
+                    .isInstanceOf(OpenAiChatModel.class);
             assertThat(context.getBean(ScheduleAssistant.class))
                     .isInstanceOf(LangChain4jScheduleAssistant.class);
         });
     }
 
     @Test
-    void exactlyOneChatModelIsEverCreated() {
+    void exactlyOneProvidersPairOfChatModelsIsEverCreated() {
         // Three @ConditionalOnProperty beans on the same property value: if two ever
         // matched, injection would fail rather than pick one at random.
         for (String provider : new String[] {"anthropic", "openai", "groq"}) {
             contextRunner.withPropertyValues("app.ai.provider=" + provider)
-                    .run(context -> assertThat(context.getBeansOfType(ChatModel.class)).hasSize(1));
+                    .run(context -> {
+                        // Exactly one pair, never a third from another provider.
+                        assertThat(context.getBeansOfType(ChatModel.class)).hasSize(2);
+                        // And the assistant's injection point stays unambiguous.
+                        assertThat(context.getBean(ChatModel.class)).isNotNull();
+                    });
         }
     }
 

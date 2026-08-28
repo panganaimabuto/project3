@@ -556,7 +556,43 @@ Independent of the provider, and this is the code I would walk a reviewer throug
 
 Cost is negligible by construction: one call per proposal, ~600 input / ~200 output tokens, only on an explicit ADMIN click, never on a page load or in the scheduler loop. Groq is the lowest-latency option; Anthropic gives the best interpretation quality on ambiguous phrasing; the mock is free. Concrete per-model prices go in the README at submission time rather than being asserted here.
 
-### 9.6 LangGraph4j (optional, off by default)
+### 9.6 Operations chat: tools over the scheduler's own API
+
+The assistant also answers operational questions and prepares changes, through a
+bounded tool-calling loop. The design turns on one split.
+
+**Read tools execute.** `list_jobs`, `get_job`, `list_executions`,
+`metrics_summary` and `preview_schedule` run for real inside the loop, through
+the same services the REST controllers use, inside the caller's security
+context. A VIEWER asking about jobs sees exactly what the jobs page would show
+them. The worst a wrong call can do is fetch data the caller could already read.
+
+**Mutating tools never mutate.** `run_job_now`, `set_job_enabled` and
+`cancel_execution` validate their arguments against the real domain and return a
+*proposed action* naming an existing REST endpoint. The console renders it as a
+confirmation card; on confirm, the console calls that endpoint with the
+operator's own token.
+
+The consequence worth stating plainly: **this feature adds no new privileged
+path.** There is deliberately no confirm endpoint on the AI controller, because
+one would be a second route to mutation with its own authorization to get wrong.
+The assistant holds no credential, cannot act without a person clicking, and
+cannot reach anything the console could not already do — a VIEWER confirming a
+proposal still gets a 403 from the endpoint itself.
+
+Validating at proposal time rather than only at confirmation is deliberate too:
+a hallucinated job id becomes an error the model sees and corrects mid-turn,
+instead of a confirmation card that fails after the operator has agreed to it.
+
+The loop is capped at six model round trips and stops at the first proposed
+mutation. The chat gets its own timeout (60s) and its own circuit breaker,
+separate from the schedule assistant's 5s: the two are different workloads, and
+a slow chat turn must not open the breaker for a cheaper call on another path.
+
+`OpsToolSafetyTest` pins the contract, including that no proposal may ever point
+at an `/ai/` path.
+
+### 9.7 LangGraph4j (optional, off by default)
 
 Designed in but flag-gated (`AI_GRAPH_ENABLED=false`): a three-node graph — `propose → validate → repair` — where a validator rejection feeds the specific error back for **at most one** repair attempt before failing. It measurably improves the ambiguous-input path, and it is a genuinely nice thing to show. It stays off by default because a single validated call already satisfies the brief, and "appropriate complexity" is an explicit rubric line. If Day 4 runs short, this is cut without touching the port.
 

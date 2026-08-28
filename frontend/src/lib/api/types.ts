@@ -245,3 +245,29 @@ export interface ScheduleProposalRequest {
 
 /** Below this the UI asks a question rather than offering a one-click confirm. */
 export const MIN_CONFIRMABLE_CONFIDENCE = 0.6;
+
+/** A state change the assistant suggests. Nothing has been applied. */
+export interface ProposedAction {
+  tool: string;
+  method: "POST" | "PATCH" | "PUT" | "DELETE";
+  path: string;
+  body: Record<string, unknown> | null;
+  summary: string;
+  consequence: string;
+}
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatReply {
+  reply: string;
+  toolsUsed: string[];
+  proposedAction: ProposedAction | null;
+}
+
+export interface ChatAvailability {
+  available: boolean;
+  reason: string;
+}

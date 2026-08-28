@@ -98,6 +98,8 @@ app:
     # mock is the default: fully offline, deterministic, no key, no cost.
     provider: ${AI_PROVIDER:mock}
     timeout-seconds: ${AI_TIMEOUT_SECONDS:5}
+    # The chat makes several round trips per turn; 5s is a single-shot budget.
+    chat-timeout-seconds: ${AI_CHAT_TIMEOUT_SECONDS:60}
     graph-enabled: ${AI_GRAPH_ENABLED:false}
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:}

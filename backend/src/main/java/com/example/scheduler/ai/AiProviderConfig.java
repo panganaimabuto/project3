@@ -11,6 +11,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 
 /**
  * Which model, if any. Thirty lines, and the only place a vendor is named.
@@ -57,6 +58,7 @@ public class AiProviderConfig {
     private static final int CLIENT_RETRIES = 0;
 
     @Bean
+    @Primary
     @ConditionalOnProperty(prefix = "app.ai", name = "provider", havingValue = "anthropic")
     public ChatModel anthropicChatModel(AiProperties properties) {
         log.info("AI provider: anthropic, model {}", properties.anthropic().model());
@@ -78,7 +80,30 @@ public class AiProviderConfig {
                 .build();
     }
 
+    @Bean("opsChatModel")
+    @ConditionalOnProperty(prefix = "app.ai", name = "provider", havingValue = "anthropic")
+    public ChatModel ops_anthropicChatModel(AiProperties properties) {
+        log.info("Ops chat provider: anthropic, model {}", properties.anthropic().model());
+        return AnthropicChatModel.builder()
+                .apiKey(properties.anthropic().apiKey())
+                .modelName(properties.anthropic().model())
+                // No temperature here, unlike the two OpenAI-compatible builders
+                // below. Anthropic's current models reject sampling parameters --
+                // `temperature` and `top_p` both return
+                // 400 invalid_request_error "deprecated for this model" -- and
+                // LangChain4j surfaces that as a NonRetriableException, so every
+                // proposal would fail with PROVIDER_REJECTED. Determinism is
+                // instead enforced downstream, where it actually matters: the
+                // validator recomputes the fire times and refuses anything that
+                // does not parse.
+                .maxTokens(MAX_OUTPUT_TOKENS)
+                .timeout(properties.chatTimeout())
+                .maxRetries(CLIENT_RETRIES)
+                .build();
+    }
+
     @Bean
+    @Primary
     @ConditionalOnProperty(prefix = "app.ai", name = "provider", havingValue = "openai")
     public ChatModel openAiChatModel(AiProperties properties) {
         log.info("AI provider: openai, model {}", properties.openai().model());
@@ -95,7 +120,25 @@ public class AiProviderConfig {
                 .build();
     }
 
+    @Bean("opsChatModel")
+    @ConditionalOnProperty(prefix = "app.ai", name = "provider", havingValue = "openai")
+    public ChatModel ops_openAiChatModel(AiProperties properties) {
+        log.info("Ops chat provider: openai, model {}", properties.openai().model());
+        return OpenAiChatModel.builder()
+                .apiKey(properties.openai().apiKey())
+                .modelName(properties.openai().model())
+                .temperature(TEMPERATURE)
+                .maxTokens(MAX_OUTPUT_TOKENS)
+                // Anthropic has no equivalent switch, so the adapter parses
+                // defensively either way; this just makes the OpenAI path stricter.
+                .responseFormat("json_object")
+                .timeout(properties.chatTimeout())
+                .maxRetries(CLIENT_RETRIES)
+                .build();
+    }
+
     @Bean
+    @Primary
     @ConditionalOnProperty(prefix = "app.ai", name = "provider", havingValue = "groq")
     public ChatModel groqChatModel(AiProperties properties) {
         log.info("AI provider: groq, model {} at {}",
@@ -112,9 +155,41 @@ public class AiProviderConfig {
                 .build();
     }
 
+    @Bean("opsChatModel")
+    @ConditionalOnProperty(prefix = "app.ai", name = "provider", havingValue = "groq")
+    public ChatModel ops_groqChatModel(AiProperties properties) {
+        log.info("Ops chat provider: groq, model {} at {}",
+                properties.groq().model(), properties.groq().baseUrl());
+        return OpenAiChatModel.builder()
+                .baseUrl(properties.groq().baseUrl())
+                .apiKey(properties.groq().apiKey())
+                .modelName(properties.groq().model())
+                .temperature(TEMPERATURE)
+                .maxTokens(MAX_OUTPUT_TOKENS)
+                .responseFormat("json_object")
+                .timeout(properties.chatTimeout())
+                .maxRetries(CLIENT_RETRIES)
+                .build();
+    }
+
     @Bean
+    @Primary
     public AiCallGuard aiCallGuard(Clock clock, AiProperties properties) {
         return new AiCallGuard(clock, properties.timeout());
+    }
+
+    /**
+     * A separate guard for the operations chat.
+     *
+     * <p>Two reasons it is not the same instance. The deadline differs: the chat
+     * makes several round trips per turn and 5 seconds is a single-shot budget.
+     * And the circuit breakers should be independent -- a chat turn that times
+     * out must not open the breaker for the schedule assistant, which is a
+     * cheaper call on a different path that may well still be healthy.
+     */
+    @Bean("opsCallGuard")
+    public AiCallGuard opsCallGuard(Clock clock, AiProperties properties) {
+        return new AiCallGuard(clock, properties.chatTimeout());
     }
 
     /**

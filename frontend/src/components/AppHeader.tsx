@@ -18,6 +18,7 @@ const NAV = [
   { href: "/jobs", label: "Jobs", enabled: true },
   { href: "/executions", label: "Executions", enabled: true },
   { href: "/metrics", label: "Metrics", enabled: true },
+  { href: "/chat", label: "Assistant", enabled: true },
 ];
 
 export default function AppHeader({ user }: { user: SessionUser }) {
