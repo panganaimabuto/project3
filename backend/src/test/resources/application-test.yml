@@ -1,0 +1,21 @@
+# Test profile. The demo seeder is deliberately NOT active: integration tests
+# create exactly the users they need, so no test depends on seed data.
+app:
+  default-timezone: Africa/Harare
+  jwt:
+    secret: test-only-secret-value-at-least-32-bytes-long-for-hs256
+    expiry-hours: 1
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+
+logging:
+  structured:
+    format:
+      console: ""
+  level:
+    org.hibernate.SQL: WARN
