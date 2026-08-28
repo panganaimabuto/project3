@@ -72,6 +72,33 @@ app:
   # times. CAT (UTC+2). Storage and the JVM stay on UTC regardless -- see
   # CronScheduleCalculator for the full set of rules.
   default-timezone: ${APP_DEFAULT_TIMEZONE:Africa/Harare}
+  scheduler:
+    # Every replica ticks; ShedLock means only one does the work.
+    materialize-interval-ms: ${SCHEDULER_MATERIALIZE_INTERVAL_MS:5000}
+    # Every replica polls; SKIP LOCKED means they claim disjoint sets.
+    worker-poll-interval-ms: ${SCHEDULER_WORKER_POLL_INTERVAL_MS:1000}
+    worker-batch-size: ${SCHEDULER_WORKER_BATCH_SIZE:5}
+    lease-duration-seconds: ${SCHEDULER_LEASE_DURATION_SECONDS:60}
+    reaper-interval-ms: ${SCHEDULER_REAPER_INTERVAL_MS:30000}
+    catchup-grace-minutes: ${SCHEDULER_CATCHUP_GRACE_MINUTES:60}
+    max-concurrent-per-instance: ${SCHEDULER_MAX_CONCURRENT:10}
+
+  ai:
+    # mock is the default: fully offline, deterministic, no key, no cost.
+    provider: ${AI_PROVIDER:mock}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:5}
+    graph-enabled: ${AI_GRAPH_ENABLED:false}
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      model: ${ANTHROPIC_MODEL:claude-opus-5}
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-4o-mini}
+    groq:
+      api-key: ${GROQ_API_KEY:}
+      model: ${GROQ_MODEL:llama-3.3-70b-versatile}
+      base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}
+
   jwt:
     # No default. The application must refuse to start rather than sign tokens
     # with a secret that lives in the repository.

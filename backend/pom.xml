@@ -24,6 +24,7 @@
         <shedlock.version>6.10.0</shedlock.version>
         <jjwt.version>0.13.0</jjwt.version>
         <springdoc.version>2.9.0</springdoc.version>
+        <langchain4j.version>1.19.0</langchain4j.version>
     </properties>
 
     <dependencies>
@@ -100,6 +101,26 @@
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- AI: one ChatModel abstraction over Anthropic, OpenAI and any
+             OpenAI-compatible endpoint (Groq). Core modules are GA at 1.19.0;
+             the Spring Boot starter is still 1.19.0-betaNN, so the three beans
+             are wired by hand instead. -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j</artifactId>
+            <version>${langchain4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-open-ai</artifactId>
+            <version>${langchain4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-anthropic</artifactId>
+            <version>${langchain4j.version}</version>
         </dependency>
 
         <!-- API documentation -->
