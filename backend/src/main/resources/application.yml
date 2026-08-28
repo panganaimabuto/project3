@@ -26,6 +26,11 @@ spring:
 
   jackson:
     default-property-inclusion: non_null
+    serialization:
+      # Instants go on the wire as ISO-8601 UTC, never epoch numbers. Boot
+      # already defaults to this; stating it means a future change to Jackson's
+      # defaults cannot quietly alter the API contract.
+      write-dates-as-timestamps: false
 
   threads:
     virtual:
@@ -73,6 +78,12 @@ app:
   # CronScheduleCalculator for the full set of rules.
   default-timezone: ${APP_DEFAULT_TIMEZONE:Africa/Harare}
   scheduler:
+    # Runs the materializer, workers and reaper in this process. Turning it off
+    # yields an API-only node: the same image serving HTTP without competing for
+    # work, which is how the worker tier gets split from the API tier at scale.
+    # Integration tests disable it so a background worker cannot claim the rows
+    # a test is asserting about.
+    enabled: ${SCHEDULER_ENABLED:true}
     # Every replica ticks; ShedLock means only one does the work.
     materialize-interval-ms: ${SCHEDULER_MATERIALIZE_INTERVAL_MS:5000}
     # Every replica polls; SKIP LOCKED means they claim disjoint sets.

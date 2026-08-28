@@ -1,12 +1,25 @@
 # Test profile. The demo seeder is deliberately NOT active: integration tests
 # create exactly the users they need, so no test depends on seed data.
 app:
+  # The scheduler loops are off by default in tests. They would otherwise poll
+  # every second against the same connection pool the test threads use, and --
+  # worse -- a worker would claim the PENDING rows a concurrency test just
+  # inserted, making its assertions race the application.
+  scheduler:
+    enabled: false
   default-timezone: Africa/Harare
   jwt:
     secret: test-only-secret-value-at-least-32-bytes-long-for-hs256
     expiry-hours: 1
 
 spring:
+  datasource:
+    hikari:
+      # The concurrency tests hold several connections at once while threads sit
+      # on a barrier. Headroom here buys a clear assertion failure instead of a
+      # 30-second pool timeout that looks like a hang.
+      maximum-pool-size: 30
+      connection-timeout: 10000
   jpa:
     hibernate:
       ddl-auto: validate
