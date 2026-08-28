@@ -8,7 +8,9 @@ The interesting problem is not CRUD. It is this: when N identical instances all 
 
 A natural-language schedule assistant is included: an operator can type "run the daily reconciliation report every weekday at 6:30 PM" and get a proposed cron expression with a plain-English interpretation. The model only ever proposes. A human confirms, and the server revalidates everything from scratch.
 
-Full design rationale, threat model and trade-offs: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Full design rationale, threat model and trade-offs: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+Deployment paths: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Walkthrough script for the review: [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md).
 
 ---
 

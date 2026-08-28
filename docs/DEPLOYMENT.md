@@ -138,7 +138,13 @@ what prevents a catch-up storm on recovery.
 | `scheduler_executions_total{status}` | same | Failure rate by job type |
 | `scheduler_leases_expired` | same | Non-zero means replicas are dying mid-run |
 | `scheduler_execution_duration` | same | p95/p99 per job type |
-| `/actuator/health` | HTTP | Liveness and readiness probes |
+| `/actuator/health` | HTTP | Liveness and readiness probes (the only unauthenticated actuator route) |
+
+`/actuator/prometheus` requires authentication, which is the right default for a
+publicly-routed port but means a scraper needs a credential. In production, bind
+the management endpoints to a separate port on the internal network
+(`management.server.port`) and scrape that, rather than opening the route on the
+public one.
 
 Logs are ECS-format JSON on stdout with a `correlationId` on every line, so a
 failure seen in the console can be traced end to end by that id.
