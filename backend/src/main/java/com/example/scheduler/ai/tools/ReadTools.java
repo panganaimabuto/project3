@@ -49,7 +49,8 @@ public class ReadTools {
     }
 
     public List<OpsTool> tools() {
-        return List.of(listJobs(), getJob(), listExecutions(), metricsSummary(), previewSchedule());
+        return List.of(listJobs(), getJob(), listExecutions(), getExecution(),
+                metricsSummary(), previewSchedule());
     }
 
     private OpsTool listJobs() {
@@ -133,6 +134,25 @@ public class ReadTools {
                     }).toList();
                     return ToolResult.data(json(Map.of("count", page.getTotalElements(),
                             "executions", rows)));
+                });
+    }
+
+    private OpsTool getExecution() {
+        return new SimpleTool(
+                "get_execution", false,
+                ToolSpecification.builder()
+                        .name("get_execution")
+                        .description("Full detail for one execution: timings, which replica ran it, "
+                                + "the result, and the failure reason if it failed. Use this when "
+                                + "the operator asks why something failed.")
+                        .parameters(JsonObjectSchema.builder()
+                                .addStringProperty("executionId", "The execution's UUID")
+                                .required("executionId")
+                                .build())
+                        .build(),
+                args -> {
+                    var execution = executionService.get(uuid(args.get("executionId"), "executionId"));
+                    return ToolResult.data(json(ExecutionResponse.from(execution)));
                 });
     }
 

@@ -41,7 +41,7 @@ const SUGGESTIONS = [
  * equivalent button uses, with the operator's own cookie. The assistant never
  * applies anything, and there is no endpoint that would let it.
  */
-export default function OpsChat() {
+export default function OpsChat({ embedded = false }: { embedded?: boolean }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
@@ -132,7 +132,7 @@ export default function OpsChat() {
 
   if (availability.data && !availability.data.available) {
     return (
-      <div className="mx-auto max-w-3xl">
+      <div className={embedded ? "p-3" : "mx-auto max-w-3xl"}>
         <SectionHeading title="Assistant" />
         <EmptyState
           title="No AI provider is configured"
@@ -143,16 +143,24 @@ export default function OpsChat() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-9rem)] max-w-3xl flex-col">
-      <div className="mb-3">
-        <h1 className="text-[19px] font-semibold">Assistant</h1>
-        <p className="text-[13px] text-muted">
-          Ask about jobs and executions. Changes are always proposed for you to confirm —
-          the assistant cannot apply anything itself.
-        </p>
-      </div>
+    <div
+      className={
+        embedded
+          ? "flex h-full min-h-0 flex-col"
+          : "mx-auto flex h-[calc(100vh-9rem)] max-w-3xl flex-col"
+      }
+    >
+      {embedded ? null : (
+        <div className="mb-3">
+          <h1 className="text-[19px] font-semibold">Assistant</h1>
+          <p className="text-[13px] text-muted">
+            Ask about jobs and executions. Changes are always proposed for you to confirm —
+            the assistant cannot apply anything itself.
+          </p>
+        </div>
+      )}
 
-      <div className="flex-1 space-y-3 overflow-y-auto rounded-md border border-line bg-raised p-3">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-md border border-line bg-raised p-3">
         {messages.length === 0 ? (
           <div className="py-8 text-center">
             <p className="text-[13px] text-muted">Try one of these:</p>

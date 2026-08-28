@@ -12,11 +12,17 @@ import com.example.scheduler.ai.tools.MutatingTools;
 import com.example.scheduler.ai.tools.OpsTool;
 import com.example.scheduler.ai.tools.ToolResult;
 import com.example.scheduler.job.app.ExecutionService;
+import com.example.scheduler.job.app.JobPayloadValidator;
 import com.example.scheduler.job.app.JobService;
 import com.example.scheduler.job.domain.Job;
 import com.example.scheduler.job.domain.JobType;
 import com.example.scheduler.job.domain.ScheduleType;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import jakarta.validation.Validation;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,7 +49,17 @@ class OpsToolSafetyTest {
     void setUp() {
         jobService = mock(JobService.class);
         executionService = mock(ExecutionService.class);
-        mutatingTools = new MutatingTools(jobService);
+        var objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        var payloadValidator = new JobPayloadValidator(objectMapper,
+                Validation.buildDefaultValidatorFactory().getValidator());
+        // A real calculator, not a mock: the point of these tests is that the
+        // actual validators reject bad model output.
+        var calculator = new com.example.scheduler.scheduling.CronScheduleCalculator(
+                Clock.fixed(Instant.parse("2026-01-15T08:00:00Z"), ZoneOffset.UTC));
+        mutatingTools = new MutatingTools(jobService, payloadValidator, calculator, objectMapper);
+        when(jobService.resolveTimezone(any())).thenReturn("Africa/Harare");
+        when(jobService.search(any(), any(), any(), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
 
         Job job = new Job("tester", Instant.parse("2026-01-15T08:00:00Z"));
         job.setName("Daily reconciliation report");
@@ -114,6 +130,11 @@ class OpsToolSafetyTest {
                         Map.of("jobId", jobId.toString(), "enabled", false)).proposedAction();
                 case "cancel_execution" -> t.execute(
                         Map.of("executionId", UUID.randomUUID().toString())).proposedAction();
+                case "create_job" -> t.execute(Map.of(
+                        "name", "proposal-only-job",
+                        "jobType", "DELAYED_TASK",
+                        "payloadJson", "{\"durationSeconds\":10,\"steps\":5}",
+                        "cronExpression", "0 0 9 * * *")).proposedAction();
                 default -> throw new AssertionError("Unhandled tool: " + t.name());
             };
             assertThat(action.path()).startsWith("/api/v1/");
@@ -121,6 +142,51 @@ class OpsToolSafetyTest {
             assertThat(action.summary()).isNotBlank();
             assertThat(action.consequence()).isNotBlank();
         }
+    }
+
+    @Test
+    void creatingAJobDoesNotCreateIt() {
+        ToolResult result = tool("create_job").execute(Map.of(
+                "name", "nightly rollup",
+                "jobType", "DATA_SUMMARY",
+                "payloadJson", "{\"from\":\"2026-01-01\",\"to\":\"2026-01-31\","
+                        + "\"groupBy\":\"region\"}",
+                "cronExpression", "0 30 18 * * MON-FRI"));
+
+        verify(jobService, never()).create(any(), any());
+
+        assertThat(result.requiresConfirmation()).isTrue();
+        assertThat(result.proposedAction().method()).isEqualTo("POST");
+        assertThat(result.proposedAction().path()).isEqualTo("/api/v1/jobs");
+        // The body must be a CreateJobRequest the API would accept as-is.
+        assertThat(result.proposedAction().body())
+                .containsEntry("name", "nightly rollup")
+                .containsEntry("jobType", "DATA_SUMMARY")
+                .containsEntry("scheduleType", "RECURRING")
+                .containsEntry("timezone", "Africa/Harare");
+        assertThat(result.data()).contains("has not been created");
+    }
+
+    @Test
+    void aPayloadThatDoesNotMatchTheJobTypeIsRejectedAtProposalTime() {
+        // Catching this now means the model can correct itself mid-turn, rather
+        // than the operator confirming a card that then 400s.
+        assertThatThrownBy(() -> tool("create_job").execute(Map.of(
+                "name", "wrong-payload",
+                "jobType", "DATA_SUMMARY",
+                "payloadJson", "{\"durationSeconds\":10,\"steps\":5}",
+                "cronExpression", "0 0 9 * * *")))
+                .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void aScheduleThatWouldFireTooOftenIsRejectedAtProposalTime() {
+        assertThatThrownBy(() -> tool("create_job").execute(Map.of(
+                "name", "hammer",
+                "jobType", "DELAYED_TASK",
+                "payloadJson", "{\"durationSeconds\":10,\"steps\":5}",
+                "cronExpression", "*/5 * * * * *")))
+                .isInstanceOf(RuntimeException.class);
     }
 
     @Test
