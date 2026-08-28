@@ -60,9 +60,26 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.properties = properties;
     }
 
+    /**
+     * Advisory lock key for seeding. Arbitrary but fixed; it only has to be
+     * distinct from any other advisory lock this application takes.
+     */
+    private static final long SEED_LOCK_KEY = 4_913_002_001L;
+
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        // Every replica runs this at boot. Without a lock, two of them check for
+        // the 'admin' user, both find nothing, and both insert -- one wins and
+        // the other dies on uq_users_username, taking the whole application down
+        // with it. Idempotent-on-rerun is not the same as safe-under-concurrency,
+        // and this project exists to take that distinction seriously.
+        //
+        // A transaction-scoped Postgres advisory lock serialises the seed and is
+        // released automatically on commit or rollback. The losing replica simply
+        // waits, then finds the data already present and does nothing.
+        jdbc.execute("SELECT pg_advisory_xact_lock(" + SEED_LOCK_KEY + ")");
+
         seedUsers();
         seedSampleOrders();
         seedJobs();
