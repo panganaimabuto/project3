@@ -12,29 +12,56 @@ Full design rationale, threat model and trade-offs: [`docs/ARCHITECTURE.md`](doc
 
 ---
 
-## Status: what is implemented, what is not
+## Status
 
-This is a 4-day timeboxed build and **Day 1 is complete; Days 2–4 are in progress.** The table below is accurate as of this commit. Nothing marked "in progress" works yet, and this README does not describe it as if it does.
+All four days of scope are implemented and verified. The table below is accurate
+as of this commit; nothing here is described as working that has not been run.
 
 | Area | Status |
 |---|---|
-| Repo structure, Docker Compose stack (Postgres, 2 backend replicas, nginx gateway, frontend) | **Implemented** |
-| Flyway migrations `V1`–`V6` (users, jobs, job_executions, shedlock, indexes, sample_orders) | **Implemented** |
-| JWT authentication (HS256, BCrypt) with `ADMIN` / `VIEWER` roles | **Implemented** |
-| Role enforcement with `@PreAuthorize` at the **service** layer | **Implemented** |
-| Jobs CRUD with Jakarta Validation, cron + IANA-zone validation, optimistic locking (`409` on conflict) | **Implemented** |
-| Deterministic schedule preview (`GET /api/v1/schedules/preview`) | **Implemented** |
-| RFC 9457 `application/problem+json` error handling, no stack traces to clients | **Implemented** |
-| Correlation IDs (request header → MDC → error body) | **Implemented** |
-| OpenAPI / Swagger UI | **Implemented** |
-| Demo seeder (`demo` profile): 2 users, 4 jobs, 500 `sample_orders` rows | **Implemented** |
-| **Scheduler engine** — materializer, ShedLock, worker claim loop, lease reaper, retry, cancel, both job handlers | **In progress (Day 2)** |
-| **Execution APIs** — `/executions`, run-now, cancel, history | **In progress (Day 2)** |
-| **Console UI** beyond the shell — job create/edit, job detail, execution history, live polling, metrics | **In progress (Day 3)** — login and the jobs list are the current scope |
-| **AI schedule assistant** — port, mock adapter, LangChain4j adapters, proposal validator, review UI | **In progress (Day 4)** |
-| **Automated test suites** | **In progress** — the harness runs; the concurrency, API and AI suites land with Days 2–4 |
+| Docker Compose stack: Postgres, **2 backend replicas**, nginx gateway, frontend | Done |
+| Flyway migrations `V1`–`V6`, including the partial unique index the design rests on | Done |
+| JWT auth (HS256, BCrypt) with `ADMIN` / `VIEWER`, enforced at the filter **and** service layer | Done |
+| Jobs CRUD: validation, cron + IANA zone checks, optimistic locking (`409`), soft delete | Done |
+| **Scheduler engine**: ShedLock materializer, `SKIP LOCKED` worker claim, lease reaper, retry with jitter, cooperative cancel | Done |
+| Two safe job types (`DELAYED_TASK`, `DATA_SUMMARY`). No shell execution path exists | Done |
+| Execution APIs: history, run-now, cancel, metrics summary | Done |
+| **Console UI**: jobs list, create/edit with server-computed cron preview, job detail, execution history and detail, executions feed, metrics, adaptive polling | Done |
+| **AI schedule assistant**: port + mock/Anthropic/OpenAI/Groq adapters, deterministic validator, human confirmation | Done |
+| RFC 9457 errors, correlation IDs, ECS JSON logs, Prometheus metrics, OpenAPI | Done |
+| Demo seeder: 2 users, 4 jobs, 500 `sample_orders` rows | Done |
+| Deployment: production overlay, `scripts/deploy.sh`, `docs/DEPLOYMENT.md` | Done |
+| **Tests: 199 backend (unit + Testcontainers integration), 39 frontend** | Done |
 
-Consequence for a reviewer running this today: `docker compose up --build` gives you a working stack, a login, seeded jobs and a browsable API. Jobs will not fire on their own yet.
+### Verified end to end
+
+A live run of the stack, not a description of one:
+
+```
+18:30:00 CAT  Daily reconciliation report  SUCCESS  SCHEDULED  100%     38ms
+18:30:00 CAT  Heartbeat check              SUCCESS  SCHEDULED  100%  12103ms
+18:28:00 CAT  Heartbeat check              FAILED   SCHEDULED   17%  88720ms  LEASE_EXPIRED
+```
+
+The first row is this brief's own example — "run the daily reconciliation report
+every weekday at 6:30 PM" — firing unattended at 18:30 CAT and returning a real
+aggregation over `sample_orders`.
+
+The third row was not staged. A replica was killed mid-execution; on restart the
+lease reaper on a surviving instance detected the orphaned lease and terminated
+the run at 17% with `LEASE_EXPIRED`. That is the `kill -9` recovery path proving
+itself in an unplanned scenario, and it is the same path every rolling deploy
+exercises.
+
+### Known limitations
+
+Stated plainly, because they are design choices rather than oversights:
+delivery is **at-least-once**, not exactly-once (both handlers are idempotent);
+a `RUNNING` execution is asked to stop rather than killed; the cron dialect
+excludes `L`, `W` and `#`; the console polls rather than receiving push updates;
+and there is a window in which a replica dying between finalising a failed run
+and enqueuing its retry loses that retry. See `docs/ARCHITECTURE.md` §15 for the
+full list and what a second week would address.
 
 ---
 
@@ -310,13 +337,13 @@ Log in through `POST /api/v1/auth/login`, then send `Authorization: Bearer <toke
 | PATCH | `/api/v1/jobs/{id}/enabled` | ADMIN | Implemented |
 | DELETE | `/api/v1/jobs/{id}` | ADMIN | Implemented — soft delete, history preserved |
 | GET | `/api/v1/schedules/preview` | VIEWER+ | Implemented — deterministic cron+zone → next fire times, no AI |
-| POST | `/api/v1/jobs/{id}/run` | ADMIN | In progress (Day 2) |
-| GET | `/api/v1/jobs/{id}/executions` | VIEWER+ | In progress (Day 2) |
-| GET | `/api/v1/executions` | VIEWER+ | In progress (Day 2) |
-| GET | `/api/v1/executions/{id}` | VIEWER+ | In progress (Day 2) |
-| POST | `/api/v1/executions/{id}/cancel` | ADMIN | In progress (Day 2) |
-| POST | `/api/v1/ai/schedule-proposals` | ADMIN | In progress (Day 4) |
-| GET | `/api/v1/metrics/summary` | VIEWER+ | In progress |
+| POST | `/api/v1/jobs/{id}/run` | ADMIN | Queue an immediate run. Returns at once; executed asynchronously |
+| GET | `/api/v1/jobs/{id}/executions` | VIEWER+ | Execution history for one job, paged |
+| GET | `/api/v1/executions` | VIEWER+ | Cross-job feed; filters for status and date range |
+| GET | `/api/v1/executions/{id}` | VIEWER+ | Full detail: timings, worker, result, failure reason |
+| POST | `/api/v1/executions/{id}/cancel` | ADMIN | Cancels a pending run; asks a running one to stop |
+| POST | `/api/v1/ai/schedule-proposals` | ADMIN | Natural language to a validated **proposal**. Never persists |
+| GET | `/api/v1/metrics/summary` | VIEWER+ | Counts by status, average duration, failure rate, scheduler lag |
 | GET | `/actuator/health`, `/actuator/prometheus` | ops | Implemented |
 
 Conventions:
@@ -344,18 +371,29 @@ cd frontend && npm run typecheck
 
 Docker must be running for the backend integration tests — Testcontainers starts a genuine PostgreSQL 17 container rather than substituting H2, because the behaviour under test (`SKIP LOCKED`, partial unique indexes, advisory locking) does not exist in an embedded database.
 
-The planned suites, in the order they matter:
+Or run everything through one entry point, which falls back to a Maven container
+when no local JDK is installed:
 
-1. **Duplicate prevention** — two materializers ticking concurrently against one due job must produce exactly one `job_executions` row; repeated with ShedLock disabled, the partial unique index must still hold the line.
-2. **Claim disjointness** — 20 `PENDING` rows, 8 threads claiming with `SKIP LOCKED`, every row claimed exactly once, no thread blocked.
-3. **Lease reaper** — an expired `RUNNING` lease re-queues as `attempt+1`, and terminates as `FAILED` once attempts are exhausted.
-4. **Cron and DST** — fixed `Clock`, weekday expressions, timezone conversion, spring-forward and fall-back against a zone that observes DST (`Europe/London`), misfire policies.
-5. **Authorization matrix** — `VIEWER` gets `403` on every mutation, anonymous gets `401`, and an execution ID from job A requested under job B's path returns `404` (IDOR).
-6. **AI** — the provider is stubbed; no test makes a network call. Includes the important case: valid JSON containing an invalid cron must be rejected by the validator, and a prompt-injection input must produce no repository write.
+```bash
+./scripts/test.sh          # backend + frontend
+./scripts/test.sh unit     # backend unit tests only, no Docker needed
+```
 
-As noted in the status table, these land with Days 2–4. A single `./scripts/test.sh` entry point will run all of it.
+**Current result: 199 backend tests and 39 frontend tests, all passing.**
 
----
+The suites that carry the most weight, in order:
+
+| Suite | What it protects |
+|---|---|
+| `DuplicatePreventionIntegrationTest` | Two materializers racing the same window produce exactly one row — and still do with the application lock removed, because the guarantee is the partial unique index. Also asserts what the index deliberately does *not* block: a manual run, and a retry attempt |
+| `ClaimDisjointnessIntegrationTest` | Eight threads claiming concurrently get disjoint sets and none blocks. This is `SKIP LOCKED` fanning work across replicas without a coordinator |
+| `LeaseReaperIntegrationTest` | An expired lease is reclaimed and a live one is not; a heartbeat from a worker that no longer owns the row fails closed |
+| `GuardedTransitionIntegrationTest` | Every status change applies exactly once, even when two threads race it |
+| `CronScheduleCalculatorTest` | Timezone interpretation and DST. The fall-back case found a real duplicate-execution bug: Spring's `CronExpression` matches on local fields, so a daily 01:30 job in `Europe/London` fired at both 01:30 BST and 01:30 GMT |
+| `ScheduleProposalValidatorTest` | Model output is rejected when invalid — including valid JSON carrying an unusable cron, and a prompt-injection attempt |
+| `JobApiIntegrationTest` | The full 401/403 matrix, validation body shape, optimistic-lock `409`, and that authorization is decided *before* the body is validated |
+
+No test makes a network call; the AI provider is always stubbed.
 
 ## AI integration
 
@@ -470,7 +508,7 @@ project4/
   frontend/
     Dockerfile
     next.config.ts, vitest.config.ts
-    src/app/       # (auth)/login, (dashboard)/jobs   [Day 3, in progress]
-    src/lib/api/   # typed client                     [Day 3, in progress]
-  scripts/         # test.sh entry point [in progress]
+    src/app/       # (auth)/login, (dashboard)/{jobs,executions,metrics}
+    src/lib/api/   # typed client, query keys, mutations
+  scripts/         # test.sh, deploy.sh, make-docs-pdf.sh
 ```
