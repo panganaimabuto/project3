@@ -23,6 +23,7 @@ import { JOB_TYPES, JOB_TYPE_LABELS } from "@/lib/api/types";
 import { queryKeys } from "@/lib/api/queries";
 import { useDebouncedValue } from "@/lib/hooks/useAdaptivePolling";
 import { timezoneOptionsIncluding } from "@/lib/timezones";
+import ScheduleAssistant from "./ScheduleAssistant";
 import {
   DEFAULT_TIMEZONE,
   formatAbsolute,
@@ -357,6 +358,7 @@ export default function JobForm({
     handleSubmit,
     watch,
     reset,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<JobFormValues>({
@@ -709,6 +711,20 @@ export default function JobForm({
                   ))}
                 </select>
               </Field>
+
+              {scheduleType === "RECURRING" ? (
+                <div className="mb-3">
+                  <ScheduleAssistant
+                    timezone={timezone}
+                    onAccept={(cron, zone) => {
+                      // Fills the fields only. Creating the job is still the
+                      // operator's explicit submit, and the server revalidates.
+                      setValue("cronExpression", cron, { shouldValidate: true });
+                      setValue("timezone", zone, { shouldValidate: true });
+                    }}
+                  />
+                </div>
+              ) : null}
 
               {scheduleType === "RECURRING" ? (
                 <Field

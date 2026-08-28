@@ -216,3 +216,32 @@ export interface ProblemDetail {
   correlationId: string | null;
   errors?: ProblemFieldError[];
 }
+
+/**
+ * A schedule the assistant proposed. Never authoritative.
+ *
+ * `nextRuns` is computed by the scheduler, not by the model — whatever the model
+ * claimed about when it fires is discarded server-side. That is what makes the
+ * operator's confirmation meaningful: they are agreeing to the engine's
+ * arithmetic, not to the model's assertion.
+ */
+export interface ScheduleProposal {
+  cronExpression: string;
+  timezone: string;
+  /** Plain-English reading of the cron, required by the brief. */
+  interpretation: string;
+  confidence: number;
+  nextRuns: string[];
+  aiGenerated: boolean;
+  providerUsed: string;
+  ambiguous: boolean;
+  clarification?: string | null;
+}
+
+export interface ScheduleProposalRequest {
+  request: string;
+  timezone?: string;
+}
+
+/** Below this the UI asks a question rather than offering a one-click confirm. */
+export const MIN_CONFIRMABLE_CONFIDENCE = 0.6;
