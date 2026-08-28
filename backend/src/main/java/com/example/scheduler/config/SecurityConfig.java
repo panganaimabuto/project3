@@ -4,6 +4,7 @@ import com.example.scheduler.auth.JwtAuthenticationFilter;
 import java.net.URI;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -60,6 +61,21 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
+                        // Authorization is decided HERE, at the filter, because
+                        // @Valid on a request body is applied during argument
+                        // resolution -- before any method-level @PreAuthorize can
+                        // run. Without these rules a VIEWER posting an invalid
+                        // body receives 400 with field-level detail instead of
+                        // 403, which leaks the API's shape to a role that may not
+                        // use it. The service-layer @PreAuthorize annotations stay
+                        // as defence in depth for non-web callers.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/jobs").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/jobs/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/jobs/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/jobs/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/jobs/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/executions/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ai/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) ->

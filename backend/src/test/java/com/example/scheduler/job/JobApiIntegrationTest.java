@@ -82,6 +82,26 @@ class JobApiIntegrationTest extends AbstractIntegrationTest {
         }
 
         @Test
+        void viewerIsRejectedBeforeTheBodyIsEvenValidated() throws Exception {
+            // Authorization must be decided at the filter, ahead of @Valid.
+            // Otherwise an invalid body from a VIEWER returns 400 with field-level
+            // detail, handing an unauthorized role a map of the API.
+            mockMvc.perform(post("/api/v1/jobs")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(viewerToken()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void viewerMayNotTriggerARun() throws Exception {
+            JsonNode job = createJob(adminToken(), validJob("viewer-cannot-run-me"));
+            mockMvc.perform(post("/api/v1/jobs/" + job.get("id").asText() + "/run")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(viewerToken())))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
         void viewerMayNotToggleOrDelete() throws Exception {
             JsonNode job = createJob(adminToken(), validJob("locked-down-job"));
             String id = job.get("id").asText();
