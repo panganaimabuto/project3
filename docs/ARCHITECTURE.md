@@ -562,13 +562,13 @@ The assistant also answers operational questions and prepares changes, through a
 bounded tool-calling loop. The design turns on one split.
 
 **Read tools execute.** `list_jobs`, `get_job`, `list_executions`,
-`metrics_summary` and `preview_schedule` run for real inside the loop, through
+`get_execution`, `metrics_summary` and `preview_schedule` run for real inside the loop, through
 the same services the REST controllers use, inside the caller's security
 context. A VIEWER asking about jobs sees exactly what the jobs page would show
 them. The worst a wrong call can do is fetch data the caller could already read.
 
-**Mutating tools never mutate.** `run_job_now`, `set_job_enabled` and
-`cancel_execution` validate their arguments against the real domain and return a
+**Mutating tools never mutate.** `create_job`, `run_job_now`, `set_job_enabled`
+and `cancel_execution` validate their arguments against the real domain and return a
 *proposed action* naming an existing REST endpoint. The console renders it as a
 confirmation card; on confirm, the console calls that endpoint with the
 operator's own token.
@@ -589,8 +589,25 @@ mutation. The chat gets its own timeout (60s) and its own circuit breaker,
 separate from the schedule assistant's 5s: the two are different workloads, and
 a slow chat turn must not open the breaker for a cheaper call on another path.
 
+`create_job` is the most dangerous of them and therefore the most checked: the
+payload goes through the same `JobPayloadValidator` the API uses, the cron and
+zone through the same `CronScheduleCalculator`, and a duplicate name is caught
+before a card is ever shown. The body it emits is exactly a `CreateJobRequest`,
+so confirming is an ordinary `POST /api/v1/jobs` with no translation layer.
+
 `OpsToolSafetyTest` pins the contract, including that no proposal may ever point
-at an `/ai/` path.
+at an `/ai/` path. Writing it exposed a test that had been passing vacuously:
+the tools originally asked `JobService` to validate on their behalf, and
+`JobService` is a mock in those tests, so the "rejects a too-frequent cron"
+assertion validated nothing. `MutatingTools` now depends on
+`CronScheduleCalculator` directly — the honest dependency, and the one that makes
+the test real.
+
+**In the console**, the assistant is docked to the right of every screen rather
+than living on its own page: operators ask about the thing they are looking at,
+and an always-present panel is the most discoverable place to put the feature.
+Collapsed it is a narrow rail. Both states are in normal flow, so the panel
+pushes the page rather than covering a table someone is trying to read.
 
 ### 9.7 LangGraph4j (optional, off by default)
 

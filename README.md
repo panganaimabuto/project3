@@ -30,10 +30,11 @@ as of this commit; nothing here is described as working that has not been run.
 | Execution APIs: history, run-now, cancel, metrics summary | Done |
 | **Console UI**: jobs list, create/edit with server-computed cron preview, job detail, execution history and detail, executions feed, metrics, adaptive polling | Done |
 | **AI schedule assistant**: port + mock/Anthropic/OpenAI/Groq adapters, deterministic validator, human confirmation | Done |
+| **Operations assistant**: ten tools over the scheduler's API, docked on every screen, mutations proposed for confirmation | Done |
 | RFC 9457 errors, correlation IDs, ECS JSON logs, Prometheus metrics, OpenAPI | Done |
 | Demo seeder: 2 users, 4 jobs, 500 `sample_orders` rows | Done |
 | Deployment: production overlay, `scripts/deploy.sh`, `docs/DEPLOYMENT.md` | Done |
-| **Tests: 199 backend (unit + Testcontainers integration), 39 frontend** | Done |
+| **Tests: 208 backend (unit + Testcontainers integration), 49 frontend** | Done |
 
 ### Verified end to end
 
@@ -345,6 +346,8 @@ Log in through `POST /api/v1/auth/login`, then send `Authorization: Bearer <toke
 | GET | `/api/v1/executions/{id}` | VIEWER+ | Full detail: timings, worker, result, failure reason |
 | POST | `/api/v1/executions/{id}/cancel` | ADMIN | Cancels a pending run; asks a running one to stop |
 | POST | `/api/v1/ai/schedule-proposals` | ADMIN | Natural language to a validated **proposal**. Never persists |
+| POST | `/api/v1/ai/chat` | ADMIN | Operations assistant. Read tools execute; mutating tools return a `proposedAction` |
+| GET | `/api/v1/ai/chat/availability` | VIEWER+ | Whether a provider is configured for the chat |
 | GET | `/api/v1/metrics/summary` | VIEWER+ | Counts by status, average duration, failure rate, scheduler lag |
 | GET | `/actuator/health`, `/actuator/prometheus` | ops | Implemented |
 
@@ -381,7 +384,7 @@ when no local JDK is installed:
 ./scripts/test.sh unit     # backend unit tests only, no Docker needed
 ```
 
-**Current result: 199 backend tests and 39 frontend tests, all passing.**
+**Current result: 208 backend tests and 49 frontend tests, all passing.**
 
 The suites that carry the most weight, in order:
 
@@ -399,7 +402,13 @@ No test makes a network call; the AI provider is always stubbed.
 
 ## AI integration
 
-The schedule assistant turns natural language into a **proposed** cron expression plus a plain-English interpretation of what it will do. It has no privileges and it writes nothing.
+There are two AI features, and both are built on the same rule: **the model proposes, a human confirms, and the server validates deterministically either way.**
+
+**The schedule assistant** turns natural language into a **proposed** cron expression plus a plain-English interpretation of what it will do. Reach it from the "Describe it instead" link on the job form.
+
+**The operations assistant** is a chat docked to the right of every screen. It answers questions about jobs and executions by calling the scheduler's own API, and can prepare changes for you to confirm. See [Operations assistant](#operations-assistant-tool-calling) below.
+
+Neither has any privileges. Neither writes anything.
 
 ### It runs with zero API keys and zero cost
 
@@ -419,6 +428,40 @@ public interface ScheduleAssistant {
     ScheduleProposal propose(String naturalLanguage, ZoneId defaultZone);
 }
 ```
+
+### Operations assistant (tool calling)
+
+The docked assistant answers operational questions and prepares changes, using ten tools over the scheduler's own services. The split between them is the entire safety argument.
+
+| Read — **executes** | Mutating — **proposes only** |
+|---|---|
+| `list_jobs` · `get_job` | `create_job` |
+| `list_executions` · `get_execution` | `run_job_now` |
+| `metrics_summary` · `preview_schedule` | `set_job_enabled` · `cancel_execution` |
+
+**Read tools run for real** inside the chat loop, through the same services the REST controllers use and inside the caller's security context. The worst a wrong call can do is fetch data the caller could already read.
+
+**Mutating tools never mutate.** They validate their arguments against the real domain and return a *proposed action* naming an **existing** REST endpoint. The console renders a confirmation card; on confirm, the console calls that endpoint with your own token.
+
+The consequence worth stating plainly: **this feature adds no new privileged path.** There is deliberately no confirm endpoint on the AI controller, because one would be a second route to mutation with its own authorization to get wrong. The assistant holds no credential, cannot act without a person clicking, and cannot reach anything the console could not already do — a VIEWER confirming a proposal still receives a 403 from the endpoint itself.
+
+Validating at *proposal* time rather than only at confirmation is deliberate: a hallucinated job id or an unrunnable cron becomes an error the model sees and corrects mid-turn, instead of a confirmation card that fails after you have already agreed to it.
+
+A real exchange against Anthropic:
+
+```
+"Disable the nightly export job"      enabled BEFORE: true
+  tools:  [list_jobs, set_job_enabled]
+  action: PATCH /api/v1/jobs/2a9609e2…/enabled  {"enabled": false}
+                                      enabled AFTER:  true   ← unchanged
+```
+
+The loop is capped at six model round trips and stops at the first proposed mutation. The chat has its own 60s timeout and its own circuit breaker, separate from the schedule assistant's 5s — they are different workloads, and a slow chat turn must not open the breaker for a cheaper call on another path.
+
+`AI_PROVIDER=mock` leaves the chat unavailable rather than broken: the panel shows a clear "no provider configured" state, and the rest of the console is unaffected. The schedule assistant still works offline.
+
+`OpsToolSafetyTest` pins the contract, including that no proposal may ever point at an `/ai/` path.
+
 
 ### The model proposes; a human decides; the server validates
 
@@ -505,7 +548,7 @@ project4/
     src/main/java/com/example/scheduler/
       auth/        config/       common/
       job/{api,app,domain,infra}
-      scheduling/  execution/    ai/
+      scheduling/  execution/    ai/  ai/tools/
     src/main/resources/db/migration/   # V1 … V6
   frontend/
     Dockerfile

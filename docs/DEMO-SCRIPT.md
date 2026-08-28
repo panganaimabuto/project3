@@ -7,6 +7,7 @@ actually judging, and every one of those is answered somewhere below:
 | What they're checking (§9) | Where it lands |
 |---|---|
 | Explain the architecture without hiding behind framework terminology | Segment 1 |
+| AI integrated safely, with human control | Segment 5a and 5b |
 | Trace one request end to end | Segment 3 |
 | Explain one trade-off and the alternative you rejected | Segment 2 |
 | Show what happens when a dependency fails | Segments 4 and 5 |
@@ -24,6 +25,10 @@ docker compose down -v          # empty database, so seeding is visible
 docker compose up -d
 until curl -sf localhost:8080/actuator/health >/dev/null; do sleep 3; done
 ```
+
+Open the assistant dock once before recording (the rail on the right, then it
+remembers), and make sure `AI_PROVIDER=anthropic` with a valid key in `.env` — on
+`mock` the chat shows "no provider configured" and segment 5b cannot be demonstrated.
 
 Have these open in tabs, in this order:
 
@@ -157,41 +162,78 @@ Then the point worth making:
 
 ---
 
-## Segment 5 — The AI feature (75s)
+## Segment 5 — The AI features (2:00)
 
-Click the **Schedule assistant** button, bottom-right of any screen. Type:
+There are two, and they share one rule. Say the rule once, up front:
+
+> "Two AI features here, and both follow the same rule: **the model proposes, a human
+> confirms, and the server validates deterministically either way.** Nothing the model
+> emits is trusted."
+
+### 5a — Schedule assistant (45s)
+
+On **New job**, click **Describe it instead**. Type the brief's own sentence:
 
 > `run the daily reconciliation report every weekday at 6:30 PM`
 
-> "That's the brief's own example sentence."
-
 When the proposal appears:
 
-> "It proposed `0 30 18 * * MON-FRI` in Africa/Harare, with a plain-English reading and
-> a confidence score. The badge says AI-generated and nothing is saved yet.
+> "`0 30 18 * * MON-FRI` in Africa/Harare, with a plain-English reading and a confidence
+> score. Badge says AI-generated. Nothing is saved.
 >
-> The important part is what the server did with it. **The model never writes.** It
-> returns a proposal, and I re-run every validator a hand-typed cron faces — same parser,
-> same dialect, no weaker path for machine-authored schedules. I reject unsupported cron
-> syntax, invalid timezones, and anything firing more than once a minute, which is the
-> AI-specific abuse path.
+> The important part is what the server did. **The model never writes.** I re-run every
+> validator a hand-typed cron faces — same parser, same dialect, no weaker path for
+> machine-authored schedules. And these next-run times aren't the model's: **I compute
+> them and throw away whatever it claimed**, so confirming means agreeing to the engine's
+> arithmetic. Accepting just fills the form; I still have to submit it."
+
+### 5b — Operations assistant (75s) — *the strongest part of the demo*
+
+Point at the docked panel on the right.
+
+> "This is on every screen, so an operator asks about the thing they're looking at. It has
+> ten tools over the scheduler's own API."
+
+**First, a read.** Type: `Which jobs failed most recently?`
+
+> "It called `list_executions` — you can see the tool it used — and answered from real
+> rows. Read tools execute for real, through the same services the REST controllers use,
+> inside my security context. A VIEWER asking this sees exactly what the jobs page would
+> show them."
+
+**Then the one that matters.** Type: `Disable the nightly export job`
+
+> "It called `list_jobs` first to resolve the name into an id — it doesn't invent ids —
+> then `set_job_enabled`."
+
+Point at the confirmation card, and **do not click it yet**.
+
+> "It did **not** disable anything. That card is a *proposal*, and it names an existing
+> REST endpoint: `PATCH /api/v1/jobs/…/enabled`. When I confirm, the console calls that
+> endpoint — the same one the Disable button uses — with my token and the same role
+> checks.
 >
-> And these next-run times aren't the model's. **I compute them myself and throw away
-> whatever it claimed**, so when the operator confirms, they're confirming against the
-> engine's arithmetic."
+> So this feature adds **no new privileged path**. There is deliberately no confirm
+> endpoint on the AI controller, because that would be a second route to mutation with
+> its own authorization to get wrong. The assistant holds no credential and cannot act
+> without me clicking. A VIEWER confirming this still gets a 403 from the endpoint."
 
-Then the honesty beat:
+Now click **Confirm**, and show the job flip to Disabled in the list on the left.
 
-> "It runs on Anthropic here, but `AI_PROVIDER=mock` is the default — an offline parser,
-> so you can run this whole project with no API key and no cost. There are adapters for
-> OpenAI and Groq behind the same port.
->
-> Wiring the live provider actually caught a bug the mock never could: the adapter set
-> `temperature`, and current Anthropic models reject sampling parameters with a 400. Every
-> proposal failed — but it failed *gracefully*: a clean 503, a correlation ID, and the
-> manual cron field still right there. The AI is never on the critical path."
+If you have time, add: `Create a job that summarises orders by status every Monday at 7am`
 
----
+> "Note it called `preview_schedule` before proposing — it checks the cron against the
+> real parser rather than reasoning about cron semantics itself. And `create_job` runs the
+> payload through the same validator the API uses, so a wrong payload shape for the job
+> type is caught here, mid-conversation, instead of failing after I've agreed to it."
+
+**The honest beat, worth 15 seconds:**
+
+> "It's on Anthropic here, but `AI_PROVIDER=mock` is the default — you can run this whole
+> project with no API key. Wiring the live provider caught a bug the mock never could: the
+> adapter set `temperature`, and current Anthropic models reject sampling parameters with
+> a 400. Every proposal failed — but it failed *gracefully*: clean 503, correlation ID,
+> and the manual cron field still right there. The AI is never on the critical path."
 
 ## Segment 6 — Two replicas, and the tests (75s)
 
@@ -209,7 +251,7 @@ Then:
 # cd backend && mvn test
 ```
 
-> "199 backend tests and 39 frontend. The ones that matter run against real PostgreSQL in
+> "208 backend tests and 49 frontend. The ones that matter run against real PostgreSQL in
 > Testcontainers, because every interesting bug here is a concurrency bug and none of them
 > reproduce on H2."
 
@@ -280,6 +322,17 @@ proves the tests are load-bearing.
 > whether missed windows fire once or are skipped — neither replays the backlog, because
 > catch-up storms after an outage are a classic incident.
 
+**"Could the assistant do something destructive?"**
+> No, structurally. Mutating tools don't mutate — they return a proposal pointing at an
+> existing REST endpoint, and the console calls it after I confirm. There is no confirm
+> endpoint on the AI controller, so there's no second path to authorize. The assistant
+> holds no credential, and a VIEWER confirming a proposal still gets a 403.
+
+**"What if it hallucinates a job id?"**
+> It's rejected at proposal time, not at confirmation. Tools validate against the real
+> domain, so the model sees the error and corrects itself mid-turn rather than producing a
+> card that fails after you've agreed to it. There's a test for exactly that.
+
 **"Did you use AI to write this?"**
 > Yes, and it's disclosed in the README as the brief requires. Then move straight to
 > something specific you can explain — the DST fall-back bug is the best one, because it's
@@ -293,14 +346,17 @@ proves the tests are load-bearing.
 |---|---|---|
 | 1 What it is | 1:00 | 1:00 |
 | 2 Design + trade-off | 1:30 | 2:30 |
-| 3 Main flow | 1:30 | 4:00 |
-| 4 Failure path | 1:00 | 5:00 |
-| 5 AI feature | 1:15 | 6:15 |
-| 6 Replicas + tests | 1:15 | 7:30 |
-| 7 Scaling + risks | 1:00 | 8:30 |
+| 3 Main flow | 1:15 | 3:45 |
+| 4 Failure path | 1:00 | 4:45 |
+| 5a Schedule assistant | 0:45 | 5:30 |
+| 5b Operations assistant | 1:15 | 6:45 |
+| 6 Replicas + tests | 1:15 | 8:00 |
+| 7 Scaling + risks | 1:00 | 9:00 |
 
-Leaves ~90 seconds of slack inside the 10-minute cap. If you're running long, **cut
-Segment 6's log tailing, not Segment 2** — the design argument is what's being graded.
+Nine minutes, inside the 10-minute cap with a little slack. If you're running long, **cut
+Segment 6's log tailing and the `create_job` example in 5b** — never Segment 2 or the
+confirmation card in 5b. The design argument and the propose-don't-act demonstration are
+the two things being graded most directly.
 
 ## If something breaks on camera
 
