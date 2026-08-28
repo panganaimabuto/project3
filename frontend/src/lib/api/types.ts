@@ -96,6 +96,75 @@ export interface SchedulePreviewResponse {
   upcomingRuns: string[];
 }
 
+// --- Executions ------------------------------------------------------------
+
+/** What put this execution on the queue: the scheduler, or an operator. */
+export type TriggerType = "SCHEDULED" | "MANUAL";
+
+/**
+ * One attempt at running a job. Mirrors `ExecutionResponse` on the Java side;
+ * every timestamp is a UTC ISO-8601 string.
+ */
+export interface ExecutionResponse {
+  id: string;
+  jobId: string;
+  /** Denormalised so the cross-job feed does not need a second request. */
+  jobName: string;
+  jobType: JobType;
+  status: ExecutionStatus;
+  triggerType: TriggerType;
+  /** The fire time this attempt belongs to -- not when it actually started. */
+  scheduledFor: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  durationMs: number | null;
+  /** 1-based. Anything above 1 is a retry of a failed attempt. */
+  attempt: number;
+  /** 0..100, heartbeated by the handler while RUNNING. */
+  progressPct: number | null;
+  /** Which instance holds (or held) the lease. */
+  workerId: string | null;
+  /** Handler output. Shape is per job type; DATA_SUMMARY writes buckets. */
+  resultJson: Record<string, unknown> | null;
+  failureType: string | null;
+  failureReason: string | null;
+  /** The string to grep the backend logs with. Always shown on failure. */
+  correlationId: string | null;
+  triggeredBy: string | null;
+}
+
+/** The statuses that mean "this row will change again on its own" (§10.3). */
+export const ACTIVE_EXECUTION_STATUSES: readonly ExecutionStatus[] = ["PENDING", "RUNNING"];
+
+export const EXECUTION_STATUS_LABELS: Record<ExecutionStatus, string> = {
+  PENDING: "Pending",
+  RUNNING: "Running",
+  SUCCESS: "Success",
+  FAILED: "Failed",
+  CANCELLED: "Cancelled",
+};
+
+export const TRIGGER_TYPE_LABELS: Record<TriggerType, string> = {
+  SCHEDULED: "Scheduled",
+  MANUAL: "Manual",
+};
+
+/** True when the execution is still moving, so the UI must keep polling. */
+export function isExecutionActive(status: ExecutionStatus): boolean {
+  return status === "PENDING" || status === "RUNNING";
+}
+
+// --- Metrics ---------------------------------------------------------------
+
+export interface MetricsSummary {
+  /** Sparse: a status with no executions may be absent rather than zero. */
+  byStatus: Record<string, number>;
+  averageDurationMs: number;
+  /** 0..1, not a percentage. Rendered as one. */
+  failureRate: number;
+  totalExecutions: number;
+}
+
 // --- Auth ------------------------------------------------------------------
 
 export interface LoginRequest {

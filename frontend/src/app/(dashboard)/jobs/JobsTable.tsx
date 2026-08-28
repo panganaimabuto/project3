@@ -99,6 +99,12 @@ export default function JobsTable() {
             time.
           </p>
         </div>
+        <Link
+          href="/jobs/new"
+          className="inline-flex h-8 items-center rounded bg-accent px-3 text-[13px] font-medium text-white hover:bg-accent-hover"
+        >
+          New job
+        </Link>
       </div>
 
       <Filters query={query} onChange={setParam} />

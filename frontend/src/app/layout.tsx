@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import QueryProvider from "@/components/QueryProvider";
+import ToastProvider from "@/components/Toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,7 +19,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body className="min-h-full bg-canvas text-ink antialiased">
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          {/* Inside the query provider: mutation callbacks raise toasts. */}
+          <ToastProvider>{children}</ToastProvider>
+        </QueryProvider>
       </body>
     </html>
   );

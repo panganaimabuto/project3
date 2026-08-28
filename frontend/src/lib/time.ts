@@ -173,3 +173,115 @@ export function formatDuration(ms: number | null | undefined): string {
   const hours = Math.floor(minutes / 60);
   return `${hours}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
+
+// --- Wall time <-> instant -------------------------------------------------
+
+/**
+ * The zone's UTC offset, in milliseconds, at a given instant.
+ *
+ * Derived by formatting the instant in the zone and reading the parts back as
+ * if they were UTC: the difference is the offset. This is the only correct way
+ * to do it without shipping a timezone database, and it is DST-aware because
+ * Intl is.
+ */
+function zoneOffsetMs(instant: Date, timeZone: string): number {
+  const parts = formatter(timeZone, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    // h23 rather than hour12:false: some ICU builds render midnight as "24"
+    // under hour12:false, which would shift the answer by a day.
+    hourCycle: "h23",
+  }).formatToParts(instant);
+
+  const read = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((part) => part.type === type)?.value ?? "0");
+
+  const asUtc = Date.UTC(
+    read("year"),
+    read("month") - 1,
+    read("day"),
+    read("hour"),
+    read("minute"),
+    read("second"),
+  );
+  return asUtc - instant.getTime();
+}
+
+/**
+ * "2026-08-28T18:30" read as a wall time *in `timeZone`* -> UTC ISO-8601.
+ *
+ * A `datetime-local` input has no zone, so the value is meaningless until one
+ * is named. A one-off job that says 18:30 means 18:30 where the job lives, not
+ * where the browser happens to be -- so the job's own zone is what we apply,
+ * and what crosses the wire is an instant.
+ *
+ * Returns null for an unparseable value.
+ */
+export function wallTimeToInstant(
+  wallTime: string,
+  timeZone: string = DEFAULT_TIMEZONE,
+): string | null {
+  const match = wallTime
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return null;
+
+  const [, year, month, day, hour, minute, second] = match as unknown as string[];
+  const naive = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second ?? "0"),
+  );
+  if (Number.isNaN(naive)) return null;
+
+  // Two passes: the first guess uses the offset at the naive instant, which is
+  // wrong only within a DST transition; the second uses the offset at the
+  // candidate instant, which settles it everywhere except inside the skipped
+  // hour itself (where no correct answer exists and any is defensible).
+  const firstGuess = naive - zoneOffsetMs(new Date(naive), timeZone);
+  const settled = naive - zoneOffsetMs(new Date(firstGuess), timeZone);
+  return new Date(settled).toISOString();
+}
+
+/**
+ * The inverse: a UTC instant rendered as the "YYYY-MM-DDTHH:mm" a
+ * `datetime-local` input expects, in the given zone. Used to seed the edit
+ * form so an operator sees the time they originally entered.
+ */
+export function instantToWallTime(
+  value: MaybeInstant,
+  timeZone: string = DEFAULT_TIMEZONE,
+): string {
+  const date = toDate(value);
+  if (!date) return "";
+
+  const parts = formatter(timeZone, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+
+  const read = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((part) => part.type === type)?.value ?? "00";
+
+  return `${read("year")}-${read("month")}-${read("day")}T${read("hour")}:${read("minute")}`;
+}
+
+/** "YYYY-MM-DD" in the given zone -- for date inputs and DATA_SUMMARY windows. */
+export function toDateInputValue(
+  value: MaybeInstant,
+  timeZone: string = DEFAULT_TIMEZONE,
+): string {
+  const wall = instantToWallTime(value, timeZone);
+  return wall ? wall.slice(0, 10) : "";
+}
