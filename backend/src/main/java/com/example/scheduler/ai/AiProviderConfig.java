@@ -63,7 +63,15 @@ public class AiProviderConfig {
         return AnthropicChatModel.builder()
                 .apiKey(properties.anthropic().apiKey())
                 .modelName(properties.anthropic().model())
-                .temperature(TEMPERATURE)
+                // No temperature here, unlike the two OpenAI-compatible builders
+                // below. Anthropic's current models reject sampling parameters --
+                // `temperature` and `top_p` both return
+                // 400 invalid_request_error "deprecated for this model" -- and
+                // LangChain4j surfaces that as a NonRetriableException, so every
+                // proposal would fail with PROVIDER_REJECTED. Determinism is
+                // instead enforced downstream, where it actually matters: the
+                // validator recomputes the fire times and refuses anything that
+                // does not parse.
                 .maxTokens(MAX_OUTPUT_TOKENS)
                 .timeout(properties.timeout())
                 .maxRetries(CLIENT_RETRIES)

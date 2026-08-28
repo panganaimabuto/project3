@@ -51,8 +51,15 @@ public class AiExceptionHandler {
     public ProblemDetail onAiUnavailable(AiUnavailableException ex, HttpServletRequest req) {
         // WARN, not ERROR: a refused proposal is the safety gate working, and a
         // provider outage degrades one convenience. Neither is a page-out.
-        log.warn("Schedule assistant unavailable on {} ({}): {}",
-                req.getRequestURI(), ex.reason(), ex.getMessage());
+        // The cause carries the provider's own message, and it is the only thing
+        // that distinguishes "your key is wrong" from "that model rejects this
+        // parameter". Dropping it turned a one-line diagnosis into a bisect --
+        // a live PROVIDER_REJECTED was a 400 saying `temperature` is deprecated
+        // for the model, and none of that reached the log.
+        Throwable cause = ex.getCause();
+        log.warn("Schedule assistant unavailable on {} ({}): {}{}",
+                req.getRequestURI(), ex.reason(), ex.getMessage(),
+                cause == null ? "" : " | provider said: " + cause.getMessage());
 
         ProblemDetail pd = ProblemDetail.forStatus(HttpStatus.SERVICE_UNAVAILABLE);
         pd.setType(URI.create(BASE + "ai-unavailable"));
