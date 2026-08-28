@@ -8,6 +8,7 @@ import com.example.scheduler.job.domain.ExecutionStatus;
 import com.example.scheduler.job.domain.Job;
 import com.example.scheduler.job.domain.JobExecution;
 import com.example.scheduler.job.domain.TriggerType;
+import com.example.scheduler.job.infra.ExecutionSpecifications;
 import com.example.scheduler.job.infra.JobExecutionRepository;
 import com.example.scheduler.scheduling.ExecutionClaimStore;
 import com.example.scheduler.scheduling.SchedulerMetrics;
@@ -49,7 +50,7 @@ public class ExecutionService {
     @Transactional(readOnly = true)
     public Page<JobExecution> search(UUID jobId, ExecutionStatus status,
                                      Instant from, Instant to, Pageable pageable) {
-        return executions.search(jobId, status, from, to, pageable);
+        return executions.findAll(ExecutionSpecifications.filter(jobId, status, from, to), pageable);
     }
 
     @Transactional(readOnly = true)
