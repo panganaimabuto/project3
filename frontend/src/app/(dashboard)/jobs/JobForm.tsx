@@ -217,17 +217,22 @@ function todayIn(timezone: string): string {
   return toDateInputValue(new Date(), timezone);
 }
 
-function emptyValues(): JobFormValues {
-  const today = todayIn(DEFAULT_TIMEZONE);
+/**
+ * @param seed a cron and timezone proposed by the assistant and accepted by the
+ *   operator. It only pre-fills the fields -- the job is still created by an
+ *   explicit submit, which the server revalidates.
+ */
+function emptyValues(seed?: { cron?: string; timezone?: string }): JobFormValues {
+  const today = todayIn(seed?.timezone ?? DEFAULT_TIMEZONE);
   return {
     name: "",
     description: "",
     jobType: "DELAYED_TASK",
     scheduleType: "RECURRING",
     // A sane, visibly-frequent default: the demo wants to see progress.
-    cronExpression: "0 */2 * * * *",
+    cronExpression: seed?.cron ?? "0 */2 * * * *",
     runAt: "",
-    timezone: DEFAULT_TIMEZONE,
+    timezone: seed?.timezone ?? DEFAULT_TIMEZONE,
     enabled: true,
     maxAttempts: "3",
     backoffBaseSeconds: "30",
@@ -332,11 +337,14 @@ const MAPPABLE_FIELDS = new Set([
 export default function JobForm({
   job,
   onReloaded,
+  seed,
 }: {
   /** Present for edit, absent for create. */
   job?: JobResponse;
   /** Lets the page refetch the job when the operator resolves a conflict. */
   onReloaded?: (job: JobResponse) => void;
+  /** A schedule handed over by the assistant. Pre-fills only; never saves. */
+  seed?: { cron?: string; timezone?: string; fromAssistant?: boolean };
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -363,7 +371,7 @@ export default function JobForm({
     formState: { errors, isSubmitting },
   } = useForm<JobFormValues>({
     resolver: zodResolver(jobFormSchema) as Resolver<JobFormValues>,
-    defaultValues: job ? valuesFromJob(job) : emptyValues(),
+    defaultValues: job ? valuesFromJob(job) : emptyValues(seed),
     mode: "onSubmit",
   });
 
@@ -711,6 +719,16 @@ export default function JobForm({
                   ))}
                 </select>
               </Field>
+
+              {seed?.fromAssistant && !isEdit ? (
+                <p
+                  className="mb-3 rounded-md border border-accent/40 bg-accent/10 px-2.5 py-2 text-[13px]"
+                  data-testid="assistant-seed-notice"
+                >
+                  This schedule came from the assistant. Review it and fill in the rest —
+                  nothing is saved until you create the job.
+                </p>
+              ) : null}
 
               {scheduleType === "RECURRING" ? (
                 <div className="mb-3">

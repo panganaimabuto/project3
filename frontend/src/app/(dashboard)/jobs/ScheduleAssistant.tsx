@@ -28,11 +28,17 @@ import { controlClassName } from "@/components/ui";
 export default function ScheduleAssistant({
   timezone,
   onAccept,
+  /** Skip the collapsed link when the caller already provides the affordance. */
+  startOpen = false,
+  /** The confirm label; differs when accepting navigates rather than fills a field. */
+  acceptLabel = "Use this schedule",
 }: {
   timezone: string;
   onAccept: (cronExpression: string, timezone: string) => void;
+  startOpen?: boolean;
+  acceptLabel?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [request, setRequest] = useState("");
   const [proposal, setProposal] = useState<ScheduleProposal | null>(null);
   const [error, setError] = useState<{ message: string; correlationId?: string } | null>(null);
@@ -73,12 +79,12 @@ export default function ScheduleAssistant({
   function accept() {
     if (!proposal) return;
     onAccept(proposal.cronExpression, proposal.timezone);
-    setOpen(false);
+    if (!startOpen) setOpen(false);
     setProposal(null);
     setRequest("");
   }
 
-  if (!open) {
+  if (!open && !startOpen) {
     return (
       <button
         type="button"
@@ -99,17 +105,19 @@ export default function ScheduleAssistant({
         <label htmlFor="assistant-request" className="text-[13px] font-medium">
           Describe the schedule
         </label>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            setProposal(null);
-            setError(null);
-          }}
-          className="text-[12px] text-muted hover:underline"
-        >
-          Close
-        </button>
+        {startOpen ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setProposal(null);
+              setError(null);
+            }}
+            className="text-[12px] text-muted hover:underline"
+          >
+            Close
+          </button>
+        )}
       </div>
 
       <textarea
@@ -200,7 +208,7 @@ export default function ScheduleAssistant({
               onClick={accept}
               className="rounded-md border border-accent px-3 py-1.5 text-[13px] font-medium text-accent"
             >
-              {needsClarification ? "Use anyway" : "Use this schedule"}
+              {needsClarification ? "Use anyway" : acceptLabel}
             </button>
             <button
               type="button"

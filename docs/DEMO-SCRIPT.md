@@ -159,7 +159,7 @@ Then the point worth making:
 
 ## Segment 5 — The AI feature (75s)
 
-Go to **New job → describe it instead**. Type:
+Click the **Schedule assistant** button, bottom-right of any screen. Type:
 
 > `run the daily reconciliation report every weekday at 6:30 PM`
 
