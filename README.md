@@ -12,6 +12,18 @@ Full design rationale, threat model and trade-offs: [`docs/ARCHITECTURE.md`](doc
 Deployment paths: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 Walkthrough script for the review: [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md).
 
+**PDF editions** — the same content, generated from the markdown above by
+[`scripts/make-docs-pdf.sh`](scripts/make-docs-pdf.sh):
+
+| | |
+|---|---|
+| [Everything, bound](docs/Distributed-Job-Scheduler-Documentation.pdf) | 49 pages |
+| [Project guide](docs/pdf/01-project-guide.pdf) | this document |
+| [Architecture & design](docs/pdf/02-architecture.pdf) | the design rationale and threat model |
+| [Deployment & operations](docs/pdf/03-deployment.pdf) | three deployment paths, monitoring, recovery |
+| [Demo recording script](docs/pdf/04-demo-script.pdf) | the review walkthrough |
+| [Decision records](docs/pdf/05-decision-records.pdf) | why Postgres is the queue; why not Quartz |
+
 ---
 
 ## Status
