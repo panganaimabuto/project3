@@ -1,11 +1,15 @@
+# syntax=docker/dockerfile:1
 # ---- build ----------------------------------------------------------------
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 # Dependencies first so a source-only change reuses the cached layer.
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
+# A BuildKit cache mount keeps the Maven repository between builds. Without it a
+# reviewer's first build re-downloads the whole Spring dependency tree, which on
+# a slow connection is the difference between two minutes and twenty.
+RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
 COPY src ./src
-RUN mvn -B -q -DskipTests package
+RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package
 
 # ---- run ------------------------------------------------------------------
 FROM eclipse-temurin:21-jre-alpine

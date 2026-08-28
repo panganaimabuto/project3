@@ -1,8 +1,9 @@
+# syntax=docker/dockerfile:1
 # ---- deps -----------------------------------------------------------------
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 # ---- build ----------------------------------------------------------------
 FROM node:22-alpine AS build
