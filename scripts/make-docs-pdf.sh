@@ -37,6 +37,7 @@ render() {                      # render <title> <output-name> <source>...
 
 if [ "$TARGET" = "all" ] || [ "$TARGET" = "separate" ]; then
   echo "Per-document PDFs -> $OUT/"
+  render "Getting Started"          "00-getting-started" docs/GETTING-STARTED.md
   render "Project Guide"            "01-project-guide"   README.md
   render "Architecture & Design"    "02-architecture"    docs/ARCHITECTURE.md
   render "Deployment & Operations"  "03-deployment"      docs/DEPLOYMENT.md
@@ -50,11 +51,12 @@ if [ "$TARGET" = "all" ] || [ "$TARGET" = "combined" ]; then
     echo "Senior Software Developer Take-Home Assessment — Project 3"; echo
     echo "Java 21 · Spring Boot 3.5 · Next.js 16 · PostgreSQL 17 · LangChain4j"; echo
     echo "---"; echo
-    echo "# Part I — Project Guide"; echo;            sed '1{/^# /d;}' README.md; echo
-    echo "# Part II — Architecture & Design"; echo;   sed '1{/^# /d;}' docs/ARCHITECTURE.md; echo
-    echo "# Part III — Deployment & Operations"; echo; sed '1{/^# /d;}' docs/DEPLOYMENT.md; echo
-    echo "# Part IV — Demo Recording Script"; echo;   sed '1{/^# /d;}' docs/DEMO-SCRIPT.md; echo
-    echo "# Part V — Decision Records"; echo
+    echo "# Part I — Getting Started"; echo;          sed '1{/^# /d;}' docs/GETTING-STARTED.md; echo
+    echo "# Part II — Project Guide"; echo;           sed '1{/^# /d;}' README.md; echo
+    echo "# Part III — Architecture \& Design"; echo;   sed '1{/^# /d;}' docs/ARCHITECTURE.md; echo
+    echo "# Part IV — Deployment \& Operations"; echo; sed '1{/^# /d;}' docs/DEPLOYMENT.md; echo
+    echo "# Part V — Demo Recording Script"; echo;   sed '1{/^# /d;}' docs/DEMO-SCRIPT.md; echo
+    echo "# Part VI — Decision Records"; echo
     for f in docs/adr/*.md; do sed '1{/^# /d;}' "$f"; echo; done
   } > "$TMP/combined.md"
   "$PDF_BIN" generate "$TMP/combined.md" \

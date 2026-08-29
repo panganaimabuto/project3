@@ -9,6 +9,8 @@ The interesting problem is not CRUD. It is this: when N identical instances all 
 A natural-language schedule assistant is included: an operator can type "run the daily reconciliation report every weekday at 6:30 PM" and get a proposed cron expression with a plain-English interpretation. The model only ever proposes. A human confirms, and the server revalidates everything from scratch.
 
 Full design rationale, threat model and trade-offs: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+**New here? Start with [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md)** — step by step from the zip to a working console, with the Windows pitfalls called out.
+
 Deployment paths: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 Walkthrough script for the review: [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md).
 
@@ -21,6 +23,7 @@ Walkthrough script for the review: [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md).
 | [Project guide](docs/pdf/01-project-guide.pdf) | this document |
 | [Architecture & design](docs/pdf/02-architecture.pdf) | the design rationale and threat model |
 | [Deployment & operations](docs/pdf/03-deployment.pdf) | three deployment paths, monitoring, recovery |
+| [Getting started](docs/pdf/00-getting-started.pdf) | step by step from the zip |
 | [Demo recording script](docs/pdf/04-demo-script.pdf) | the review walkthrough |
 | [Decision records](docs/pdf/05-decision-records.pdf) | why Postgres is the queue; why not Quartz |
 
