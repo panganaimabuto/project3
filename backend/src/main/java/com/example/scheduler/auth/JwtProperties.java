@@ -19,4 +19,17 @@ public record JwtProperties(
 
         @Min(1)
         int expiryHours) {
+
+    /**
+     * Trims the signing secret.
+     *
+     * <p>Same reason as the demo passwords: a stray carriage return from a
+     * CRLF .env would change the key. That alone still signs and verifies
+     * consistently, so it would not break login -- but it would silently
+     * invalidate every token the moment the file was rewritten with different
+     * line endings, which is a confusing way to be logged out.
+     */
+    public JwtProperties {
+        secret = secret == null ? null : secret.strip();
+    }
 }

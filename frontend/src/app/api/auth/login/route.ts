@@ -50,7 +50,8 @@ export async function POST(request: Request) {
   const login = (await upstream.json()) as LoginResponse;
 
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, login.token, sessionCookieOptions(login.expiresInSeconds));
+  jar.set(SESSION_COOKIE, login.token,
+    sessionCookieOptions(login.expiresInSeconds, request));
 
   return NextResponse.json({ username: login.username, role: login.role });
 }

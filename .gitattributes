@@ -1,0 +1,18 @@
+# Normalise line endings.
+#
+# Git for Windows defaults to core.autocrlf=true, which rewrites every text file
+# to CRLF on checkout. That breaks three things here:
+#   - shell scripts, which fail with "bad interpreter: /bin/bash^M"
+#   - .env.example, whose carriage returns end up inside environment values and
+#     therefore inside the BCrypt hash of the demo passwords
+#   - SQL and Dockerfiles copied into Linux containers
+# Declaring the repository LF removes the whole class regardless of local config.
+* text=auto eol=lf
+
+# Never touch these.
+*.pdf   binary
+*.png   binary
+*.jpg   binary
+*.jar   binary
+*.woff  binary
+*.woff2 binary

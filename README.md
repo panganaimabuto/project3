@@ -321,6 +321,55 @@ Console on <http://localhost:3000>.
 
 ---
 
+## Troubleshooting: the demo password will not log in
+
+Four causes, in the order they actually happen. On Windows,
+`powershell -ExecutionPolicy Bypass -File scripts\doctor.ps1` checks all four.
+
+**1. You opened the console on something other than `localhost`, over plain HTTP.**
+Use `http://localhost:3000` exactly, or put TLS in front of it. A `Secure` cookie
+is silently discarded by the browser over plain HTTP, and `localhost` is the only
+address browsers exempt. The symptom is precise and misleading: the login POST
+returns `200`, no cookie is stored, and the next request bounces you back to the
+sign-in page as though the password were wrong — with nothing in the logs to say
+otherwise.
+
+The cookie now follows the *real* request scheme (honouring `X-Forwarded-Proto`
+behind a proxy), so HTTP no longer sets `Secure` and this case is fixed. It is
+listed first because it is what an older build did, and because serving the
+console over plain HTTP on a LAN address is still worth avoiding: see
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the supported shapes.
+
+**2. The database still holds a user seeded with an older password.**
+The seeder is idempotent: it creates the demo accounts only if they are absent,
+and never updates one that exists. Changing `DEMO_ADMIN_PASSWORD` after the
+first run therefore changes nothing. Reset the volume:
+
+```bash
+docker compose down -v && docker compose up -d      # deletes local data
+```
+
+**3. Your `.env` has Windows line endings.**
+A trailing carriage return becomes part of the value, so the seeder hashes
+`admin123\r` while you type `admin123`. The application now strips surrounding
+whitespace from these values, so this is fixed — but if you are on an older
+build, rewrite the file as LF and reset the volume as above.
+
+**4. `SPRING_PROFILES_ACTIVE` does not include `demo`.**
+Without it no users are seeded at all and every login fails. `.env.example` sets
+it correctly; check you did not overwrite it.
+
+To confirm the backend itself is fine, bypass the browser entirely:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/auth/login ^
+  -H "Content-Type: application/json" ^
+  -d "{\"username\":\"admin\",\"password\":\"admin123\"}"
+```
+
+A token in the response means the API and the seeded account are correct and the
+problem is in the browser — which points at cause 1.
+
 ## Demo credentials
 
 | Username | Password | Role | Can do |

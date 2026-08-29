@@ -5,6 +5,23 @@ the same two images; only the surrounding infrastructure changes.
 
 ---
 
+## Running on Windows
+
+Everything below works under Docker Desktop with the WSL2 backend. Two things
+differ from macOS and Linux and both have bitten someone:
+
+- **Open the console at `http://localhost:3000` exactly.** Not the machine name,
+  not the LAN IP — see *TLS is not optional beyond localhost* below for why the
+  login silently fails on those.
+- **Keep `.env` as LF, not CRLF.** A trailing carriage return ends up inside the
+  value, so the seeder hashes `admin123\r` while you type `admin123`. The
+  repository ships a `.gitattributes` that forces LF on checkout, and the
+  application now strips surrounding whitespace from these values, so this
+  should not arise — but if it does, `scripts\doctor.ps1` detects it.
+
+`powershell -ExecutionPolicy Bypass -File scripts\doctor.ps1` checks both, plus
+container health and whether the API accepts the demo password directly.
+
 ## 1. Local / review (one command)
 
 ```bash
@@ -53,6 +70,37 @@ The overlay in `docker-compose.prod.yml` changes five things that matter:
 bytes, or still one of the known placeholder strings. Failing to boot is the
 correct behaviour: a scheduler that signs tokens with a secret from the
 repository is worse than one that is down.
+
+### TLS is not optional beyond localhost
+
+The session cookie is marked `Secure` whenever the browser reached the console
+over HTTPS, and browsers **silently discard a `Secure` cookie sent over plain
+HTTP**. `localhost` is exempt — browsers treat it as a secure context — and
+nothing else is.
+
+The practical consequence, which is worth knowing before someone hits it: serving
+the console on a LAN address or hostname over plain HTTP produces a login that
+returns `200` and then bounces straight back to the sign-in page, because the
+cookie was thrown away. It looks exactly like a rejected password and there is
+nothing in the server logs to say otherwise.
+
+So there are two supported ways to run this:
+
+| Address | Scheme | Works |
+|---|---|---|
+| `http://localhost:3000` | HTTP | Yes — browsers treat localhost as secure |
+| `https://scheduler.example.com` | HTTPS | Yes — the intended production shape |
+| `http://192.168.1.50:3000` | HTTP | **No.** The cookie is discarded |
+
+Behind a TLS-terminating proxy the hop to Next is plain HTTP, so forward the
+original scheme or the cookie will be built for the wrong one:
+
+```nginx
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
+The cookie logic reads `X-Forwarded-Proto` first and falls back to the request
+URL, so a correctly configured proxy needs nothing else.
 
 ### What to put in front of it
 
