@@ -12,11 +12,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param provider       {@code mock}, {@code anthropic}, {@code openai} or {@code groq}
  * @param timeoutSeconds wall-clock budget for one provider call, retry excluded
- * @param chatTimeoutSeconds budget for one call in the operations chat. Larger
- *     than {@code timeoutSeconds} on purpose: the schedule assistant is a single
- *     round trip whose right failure is to give up quickly and let the operator
- *     type a cron, whereas the chat makes several round trips and reasons over
- *     tool results between them. One number cannot serve both.
+ * @param chatTimeoutSeconds budget for one call in the operations chat. Kept a
+ *     separate knob from {@code timeoutSeconds} even though both now default to
+ *     60s: the schedule assistant is a single round trip, whereas the chat makes
+ *     several and reasons over tool results between them, so an operator tuning
+ *     one workload must not be forced to move the other.
  * @param graphEnabled   reserved for the propose/validate/repair graph; off by default
  */
 @ConfigurationProperties(prefix = "app.ai")
@@ -50,7 +50,7 @@ public record AiProperties(
             chatTimeoutSeconds = 60;
         }
         if (timeoutSeconds == null || timeoutSeconds < 1) {
-            timeoutSeconds = 5;
+            timeoutSeconds = 60;
         }
     }
 

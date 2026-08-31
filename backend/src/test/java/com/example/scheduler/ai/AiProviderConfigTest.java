@@ -118,7 +118,7 @@ class AiProviderConfigTest {
             AiProperties properties = context.getBean(AiProperties.class);
 
             assertThat(properties.provider()).isEqualTo(AiProperties.MOCK);
-            assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(5));
+            assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(60));
             assertThat(properties.graphEnabled()).isFalse();
             assertThat(properties.anthropic().model()).isEqualTo("claude-opus-5");
             assertThat(properties.groq().baseUrl()).isEqualTo("https://api.groq.com/openai/v1");
@@ -136,7 +136,7 @@ class AiProviderConfigTest {
     void theTimeoutFallsBackRatherThanLettingZeroThroughToAClient() {
         contextRunner.withPropertyValues("app.ai.timeout-seconds=0").run(context ->
                 assertThat(context.getBean(AiProperties.class).timeout())
-                        .isEqualTo(Duration.ofSeconds(5)));
+                        .isEqualTo(Duration.ofSeconds(60)));
     }
 
     /** The two beans the AI configuration expects the rest of the application to provide. */

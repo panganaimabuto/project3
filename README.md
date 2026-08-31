@@ -242,7 +242,7 @@ Every key in `.env.example`, and whether you need to touch it.
 | `SCHEDULER_LEASE_DURATION_SECONDS` | `60` | optional | Execution lease length before the reaper reclaims (Day 2). |
 | `SCHEDULER_REAPER_INTERVAL_MS` | `30000` | optional | Lease reaper interval (Day 2). |
 | `AI_PROVIDER` | `mock` | optional | `mock` \| `anthropic` \| `openai` \| `groq`. **`mock` is the default and needs no key.** |
-| `AI_TIMEOUT_SECONDS` | `5` | optional | Per-call timeout for a live provider. |
+| `AI_TIMEOUT_SECONDS` | `60` | optional | Per-call timeout for a live provider. |
 | `AI_GRAPH_ENABLED` | `false` | optional | Opt-in LangGraph4j propose→validate→repair path. Off by default. |
 | `ANTHROPIC_API_KEY` | empty | only if `AI_PROVIDER=anthropic` | |
 | `ANTHROPIC_MODEL` | `claude-opus-5` | optional | |
@@ -520,7 +520,7 @@ A real exchange against Anthropic:
                                       enabled AFTER:  true   ← unchanged
 ```
 
-The loop is capped at six model round trips and stops at the first proposed mutation. The chat has its own 60s timeout and its own circuit breaker, separate from the schedule assistant's 5s — they are different workloads, and a slow chat turn must not open the breaker for a cheaper call on another path.
+The loop is capped at six model round trips and stops at the first proposed mutation. The chat has its own 60s timeout and its own circuit breaker, held separate from the schedule assistant's — they are different workloads sharing a default, and a slow chat turn must not open the breaker for a call on another path.
 
 `AI_PROVIDER=mock` leaves the chat unavailable rather than broken: the panel shows a clear "no provider configured" state, and the rest of the console is unaffected. The schedule assistant still works offline.
 

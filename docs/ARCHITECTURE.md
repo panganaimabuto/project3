@@ -552,7 +552,7 @@ Independent of the provider, and this is the code I would walk a reviewer throug
 
 ### 9.5 Failure behaviour, cost, latency
 
-5-second timeout; one retry on timeout/5xx with jitter; a simple circuit breaker opens after 3 consecutive failures for 60s so a dead provider does not add 5s to every click. Every failure mode — timeout, `429`, `5xx`, malformed JSON, schema mismatch, validation rejection — collapses to a single typed `AiUnavailableException` → `503` with a friendly message. **The manual cron field is always rendered**, so the assistant's absence degrades the UI by exactly one convenience.
+60-second timeout; one retry on timeout/5xx with jitter; a simple circuit breaker opens after 3 consecutive failures for 60s so a dead provider does not add that wait to every click. Every failure mode — timeout, `429`, `5xx`, malformed JSON, schema mismatch, validation rejection — collapses to a single typed `AiUnavailableException` → `503` with a friendly message. **The manual cron field is always rendered**, so the assistant's absence degrades the UI by exactly one convenience.
 
 Cost is negligible by construction: one call per proposal, ~600 input / ~200 output tokens, only on an explicit ADMIN click, never on a page load or in the scheduler loop. Groq is the lowest-latency option; Anthropic gives the best interpretation quality on ambiguous phrasing; the mock is free. Concrete per-model prices go in the README at submission time rather than being asserted here.
 
@@ -585,9 +585,10 @@ a hallucinated job id becomes an error the model sees and corrects mid-turn,
 instead of a confirmation card that fails after the operator has agreed to it.
 
 The loop is capped at six model round trips and stops at the first proposed
-mutation. The chat gets its own timeout (60s) and its own circuit breaker,
-separate from the schedule assistant's 5s: the two are different workloads, and
-a slow chat turn must not open the breaker for a cheaper call on another path.
+mutation. The chat gets its own timeout (60s) and its own circuit breaker, held
+separate from the schedule assistant's: the two are different workloads that
+merely share a default, and a slow chat turn must not open the breaker for a
+call on another path.
 
 `create_job` is the most dangerous of them and therefore the most checked: the
 payload goes through the same `JobPayloadValidator` the API uses, the cron and

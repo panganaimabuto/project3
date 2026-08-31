@@ -97,8 +97,9 @@ app:
   ai:
     # mock is the default: fully offline, deterministic, no key, no cost.
     provider: ${AI_PROVIDER:mock}
-    timeout-seconds: ${AI_TIMEOUT_SECONDS:5}
-    # The chat makes several round trips per turn; 5s is a single-shot budget.
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
+    # Still its own knob: the chat's several round trips per turn and the
+    # assistant's single shot can be tuned apart even when the defaults match.
     chat-timeout-seconds: ${AI_CHAT_TIMEOUT_SECONDS:60}
     graph-enabled: ${AI_GRAPH_ENABLED:false}
     anthropic:
